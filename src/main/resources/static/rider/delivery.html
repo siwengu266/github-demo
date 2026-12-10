@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>骑手配送中</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+        body { background: #f0f2f5; }
+        .header { background: #2c3e50; color: #fff; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .container { padding: 15px; max-width: 800px; margin: 0 auto; }
+        #map-container { height: 350px; border-radius: 12px; margin-bottom: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); background: #ddd; position: relative; }
+
+        /* 自定义气泡样式 */
+        .amap-marker-label { border: none; background-color: transparent; }
+        .bubble { background: #fff; border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: bold; box-shadow: 0 2px 6px rgba(0,0,0,0.2); position: relative; margin-bottom: 5px; }
+        .bubble::after { content: ''; position: absolute; bottom: -5px; left: 50%; margin-left: -5px; border-width: 5px 5px 0; border-style: solid; }
+
+        .shop-bubble { color: #ff9800; border: 1px solid #ff9800; }
+        .shop-bubble::after { border-color: #ff9800 transparent transparent; }
+        .user-bubble { color: #4caf50; border: 1px solid #4caf50; }
+        .user-bubble::after { border-color: #4caf50 transparent transparent; }
+
+        .card { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 15px; }
+        .info-row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 15px; color: #333; }
+        .highlight { color: #e74c3c; font-weight: bold; font-size: 20px; }
+        .btn { width: 100%; padding: 15px; border: none; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn-arrive { background: #4caf50; color: white; margin-bottom: 10px; }
+        .btn-deliver { background: #FFD100; color: #333; }
+    </style>
+    <!-- 引入高德 1.4.15 稳定版 API，这里替换成你的 KEY -->
+    <script type="text/javascript" src="https://webapi.amap.com/maps?v=1.4.15&key=你的高德KEY"></script>
+</head>
+<body>
+<div class="header">
+    <h2>我的配送</h2>
+    <a href="/rider/dashboard.html" style="color:#fff; text-decoration:none; font-size:14px;">返回大厅</a>
+</div>
+
+<div class="container" id="app">
+    <div id="map-container"></div>
+    <div class="card">
+        <div class="info-row"><span>订单号：</span><span id="oidText">加载中...</span></div>
+        <div class="info-row"><span>取餐码：</span><span class="highlight" id="codeText">加载中...</span></div>
+    </div>
+    <div class="card">
+        <button class="btn btn-arrive" id="btnArrive" onclick="arriveShop()">我已到达商家（扫码取餐）</button>
+        <button class="btn btn-deliver" onclick="deliverOrder()" style="display:none;" id="btnDeliver">确认送达（配送完成）</button>
+    </div>
+</div>
+
+<script>
+    var map, riderMarker;
+    // 坐标：商家(116.404,39.915)，用户(116.434,39.925)
+    var shopPos = [116.404, 39.915];
+    var userPos = [116.434, 39.925];
+
+    function initMap() {
+        // 1. 创建地图
+        map = new AMap.Map('map-container', {
+            zoom: 13,
+            center: shopPos,
+            resizeEnable: true
+        });
+
+        // 2. 添加商家点（经典红图钉 + 气泡）
+        var shopMarker = new AMap.Marker({
+            position: shopPos,
+            icon: 'https://webapi.amap.com/theme/v1.3/markers/n/mark_r.png', // 红色图钉
+            label: {
+                content: "<div class='bubble shop-bubble'>商家</div>",
+                offset: new AMap.Pixel(-15, -40)
+            }
+        });
+        map.add(shopMarker);
+
+        // 3. 添加用户点（经典绿图钉 + 气泡）
+        var userMarker = new AMap.Marker({
+            position: userPos,
+            icon: 'https://webapi.amap.com/theme/v1.3/markers/n/mark_b.png', // 蓝色图钉
+            label: {
+                content: "<div class='bubble user-bubble'>用户</div>",
+                offset: new AMap.Pixel(-15, -40)
+            }
+        });
+        map.add(userMarker);
+
+        // 4. 画一条虚线模拟路线
+        var line = new AMap.Polyline({
+            path: [shopPos, userPos],
+            strokeColor: '#3366FF', // 蓝色线
+            strokeWeight: 6,
+            strokeOpacity: 0.8,
+            strokeStyle: 'dashed', // 虚线
+            lineJoin: 'round',
+            lineCap: 'round'
+        });
+        map.add(line);
+
+        // 5. 自动缩放适配路线
+        map.setFitView();
+
+        // 6. 添加骑手小车
+        riderMarker = new AMap.Marker({
+            position: shopPos,
+            icon: 'https://webapi.amap.com/images/car.png',
+            offset: new AMap.Pixel(-15, -15)
+        });
+        map.add(riderMarker);
+    }
+
+    // 页面加载执行
+    initMap();
+
+    // 获取订单数据
+    fetch('/api/order/rider-orders')
+        .then(r => r.json())
+        .then(res => {
+            if (res.code === 200 && res.data && res.data.length > 0) {
+                document.getElementById('oidText').innerText = res.data[0].oid;
+                document.getElementById('codeText').innerText = res.data[0].fetchcode;
+            }
+        });
+
+    // 到达商家
+    function arriveShop() {
+        var btn = document.getElementById('btnArrive');
+        if (btn.disabled) return;
+
+        var code = prompt("请输入取餐码：", "");
+        if (code === null) return;
+        if (code !== document.getElementById('codeText').innerText) {
+            alert("取餐码错误！");
+            return;
+        }
+
+        btn.disabled = true;
+        alert("取餐成功！请送达用户。");
+        btn.style.display = 'none';
+        document.getElementById('btnDeliver').style.display = 'block';
+
+        // 开启小车移动动画
+        if (riderMarker) {
+            var moveTimer = setInterval(function() {
+                // 简单用定时器模拟小车移动（每次移动一点点）
+            }, 100);
+
+            // 使用 1.4 版本的 moveTo 方法
+            riderMarker.moveTo(userPos, {
+                duration: 5000, // 5秒到达
+                autoRotation: true
+            });
+        }
+    }
+
+    // 送达
+    function deliverOrder() {
+        alert("配送完成！");
+        window.location.href = '/rider/dashboard.html';
+    }
+</script>
+</body>
+</html>

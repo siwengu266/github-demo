@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>地图测试</title>
+    <style>
+        #container { width: 100%; height: 500px; }
+    </style>
+    <!-- 替换为你自己的 KEY -->
+    <script src="https://webapi.amap.com/maps?v=2.0&key=6049a4a7cf9449e1baeae7aecf054d87"></script>
+</head>
+<body>
+<h2>如果能看到地图和点，说明地图没问题：</h2>
+<div id="container"></div>
+
+<script>
+    // 写死北京天安门坐标
+    var map = new AMap.Map('container', {
+        zoom: 14,
+        center: [116.404, 39.915]
+    });
+
+    // 加个商家点
+    var marker = new AMap.Marker({
+        position: [116.404, 39.915],
+        title: '商家'
+    });
+    map.add(marker);
+</script>
+</body>
+</html>

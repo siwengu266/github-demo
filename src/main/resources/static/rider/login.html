@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>骑手端 - 登录</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+        body { background: #2c3e50; height: 100vh; display: flex; justify-content: center; align-items: center; }
+        .box { background: #fff; width: 350px; padding: 40px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        h2 { text-align: center; margin-bottom: 20px; color: #333; }
+        input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 6px; outline: none; }
+        button { width: 100%; padding: 12px; background: #00bcd4; color: #fff; font-size: 16px; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; }
+        button:hover { background: #00acc1; }
+        #msg { color: red; text-align: center; margin-top: 10px; font-size: 14px; }
+    </style>
+</head>
+<body>
+<div class="box">
+    <h2>骑手登录</h2>
+    <input id="phone" placeholder="手机号" value="13900000000">
+    <input id="password" type="password" placeholder="密码" value="123456">
+    <input id="code" placeholder="验证码 (123456)" value="123456">
+    <button onclick="login()">登 录</button>
+    <div id="msg"></div>
+</div>
+<script>
+    function login() {
+        fetch('/api/user/rider/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                phone: document.getElementById('phone').value,
+                password: document.getElementById('password').value,
+                code: document.getElementById('code').value
+            })
+        }).then(r => r.json()).then(res => {
+            if (res.code === 200) {
+                localStorage.setItem('riderToken', res.data.token);
+                window.location.href = 'dashboard.html';
+            } else {
+                document.getElementById('msg').innerText = res.msg;
+            }
+        });
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>骑手接单大厅</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+        body { background: #f0f2f5; padding-bottom: 20px; }
+        .header { background: #2c3e50; color: #fff; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100;}
+        .header h2 { font-size: 18px; }
+        .container { padding: 15px; max-width: 600px; margin: 0 auto; }
+        .order-card { background: #fff; border-radius: 10px; padding: 15px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border-left: 4px solid #00bcd4; }
+        .order-info { font-size: 14px; color: #555; margin-bottom: 8px; }
+        .order-info span { font-weight: bold; color: #333; }
+        .btn-grab { width: 100%; padding: 12px; background: #00bcd4; color: #fff; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; margin-top: 10px; font-size: 16px; }
+        .btn-grab:hover { background: #00acc1; }
+        .empty-tip { text-align: center; color: #999; margin-top: 50px; font-size: 15px;}
+    </style>
+</head>
+<body>
+<div class="header">
+    <h2>接单大厅</h2>
+    <a href="/rider/login.html" style="color:#fff; text-decoration:none; font-size:14px;">退出</a>
+</div>
+
+<div class="container">
+    <div id="list"></div>
+</div>
+
+<script>
+    const token = localStorage.getItem('riderToken');
+    if (!token) window.location.href = 'login.html';
+
+    function loadGrabList() {
+        fetch('/api/order/grab-list')
+            .then(r => r.json())
+            .then(res => {
+                if (res.code === 200) {
+                    let html = '';
+                    if(res.data.length === 0) {
+                        html = '<div class="empty-tip">当前暂无待接订单，请稍后再来~</div>';
+                    }
+                    res.data.forEach(o => {
+                        html += `
+                        <div class="order-card">
+                            <div class="order-info">订单号：<span>${o.oid}</span></div>
+                            <div class="order-info">收货地址：<span>${o.address}</span></div>
+                            <div class="order-info">下单时间：${o.orderTime}</div>
+                            <button class="btn-grab" onclick="grab('${o.oid}')">立即抢单</button>
+                        </div>`;
+                    });
+                    document.getElementById('list').innerHTML = html;
+                }
+            });
+    }
+
+    function grab(oid) {
+        fetch('/api/order/grab/' + oid, {
+            method: 'POST',
+            headers: { 'Authorization': token }
+        }).then(r => r.json()).then(res => {
+            if (res.code === 200) {
+                alert(res.msg); // 提示“抢单成功”
+                // 核心：跳转到配送页面！
+                window.location.href = 'delivery.html';
+            } else {
+                alert(res.msg);
+            }
+        });
+    }
+
+    // 进页面加载一次，然后每 3 秒自动刷新
+    loadGrabList();
+    setInterval(loadGrabList, 3000);
+</script>
+</body>
+</html>
